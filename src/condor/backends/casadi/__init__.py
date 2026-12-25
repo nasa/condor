@@ -32,15 +32,12 @@ def symbols_in(expression):
 
 
 def is_symbol(value):
-    return (isinstance(value, symbol_class) and not value.is_constant()) or (
-        isinstance(value, casadi.array) and casadi.array._arg_has_symbolic(value)
-    )
+    return len(symbols_in(value)) > 0
 
 
 def is_constant(symbol):
     """evaluate whether the :attr:`symbol` is a constant (e.g., numeric)"""
     return len(symbols_in(symbol)) == 0
-    return bool(1 - is_symbol(value))
 
 
 def to_numeric(value):
