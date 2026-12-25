@@ -753,7 +753,7 @@ def expression_to_operator(input_symbols, output_expressions, name="", **kwargs)
         out = func(*args)
         out = casadi.array(out)
         if is_constant(out):
-            out = np.array(out)
+            out = to_numeric(out)
         return out
 
     return wrapped_function
