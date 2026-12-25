@@ -99,8 +99,8 @@ class FieldValues:
                 for elem, v in zip(self.field, self.asdict().values())
             ]
         )
-        if not backend.is_symbol(flat_val):
-            flat_val = np.array(flat_val).reshape(-1)
+        if backend.is_constant(flat_val):
+            flat_val = backend.to_numeric(flat_val).reshape(-1)
         return flat_val
 
     @classmethod

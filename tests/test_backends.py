@@ -35,3 +35,16 @@ def test_reshaping():
     reshape_mat = Reshape(x, y).mat
     assert np.all(reshape_mat == (x[:, None] @ y[None, :]))
     assert np.all(reshape_mat == ReshapeEmbed(x, y).reshape_mat)
+
+
+def test_ops_creation():
+    class MatVecMul(co.ExplicitSystem):
+        x = input(shape=(3, 3))
+        y = input(shape=3)
+
+        output.mat = x @ y
+
+    t1 = MatVecMul(x=ops.eye(3), y=np.arange(3))
+    t0 = MatVecMul(x=np.eye(3), y=np.arange(3))
+
+    assert np.all(t0.mat == t1.mat)
