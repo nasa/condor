@@ -9,7 +9,9 @@ from condor import backend
 from condor.backend import (
     FunctionOperator,
     expression_to_operator,
+    is_constant,
     is_symbol,
+    to_numeric,
 )
 from condor.backend.operators import (
     concat,
@@ -140,11 +142,13 @@ class TrajectoryAnalysis:
 
         if isinstance(model.t0, BaseElement):
             t0 = model.t0.backend_repr
-        elif isinstance(model.t0, (float, np.ndarray)) or is_symbol(model.t0):
-            t0 = model.t0
+        elif is_constant(model.t0):
+            t0 = to_numeric(model.t0)
+            if isinstance(t0, np.ndarray):
+                t0 = float(t0.squeeze())
         else:
-            unexpcted_t0 = "unexpected value for t0"
-            raise ValueError(unexpcted_t0)
+            t0 = model.t0
+
         at_time_slices = [
             sgm.NextTimeFromSlice(
                 expression_to_operator(
@@ -159,13 +163,10 @@ class TrajectoryAnalysis:
         terminating = []
 
         self.events = events = [e for e in model._meta.events]
-        if (
-            not isinstance(model.tf, (np.ndarray, float))
-            or not np.isinf(model.tf).any()
-        ):
+        if is_symbol(model.tf) or not np.isinf(to_numeric(model.tf)).any():
 
             class Terminate(ode_model.Event):
-                at_time = (model.tf,)
+                at_time = model.tf
                 terminate = True
 
             events += [Terminate]

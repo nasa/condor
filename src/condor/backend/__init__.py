@@ -33,5 +33,7 @@ is_constant = backend_mod.is_constant
 evalf = backend_mod.evalf
 SymbolCompatibleDict = backend_mod.SymbolCompatibleDict
 symbols_in = backend_mod.symbols_in
+hashable = backend_mod.hashable
+
 # list of symbols in an expression, casadi.symvar, aesara.graph_inputs, possibly in
 # jax.jax_expr stuff?

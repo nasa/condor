@@ -215,7 +215,13 @@ def substitute(expr, subs):
     in_subs = subs
     subs = {}
     for k, v in in_subs.items():
-        use_k = k.T if k.op() in (casadi.OP_RESHAPE, casadi.OP_TRANSPOSE) else k
+        if isinstance(k, casadi.array):
+            use_k = k.to_casadi()
+        else:
+            use_k = k
+        use_k = (
+            use_k.T if use_k.op() in (casadi.OP_RESHAPE, casadi.OP_TRANSPOSE) else use_k
+        )
         use_v = np.atleast_2d(v) if isinstance(v, np.ndarray) else v
         if use_k.shape != (1, 1) and use_k.shape == v.shape[::-1]:
             use_v = use_v.T

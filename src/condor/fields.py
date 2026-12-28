@@ -431,9 +431,7 @@ class BaseElement(
             (
                 # TODO: how to DRY this up? also in MatchedElement.__hash__
                 # (adding match to hash)
-                self.backend_repr
-                if backend.is_symbol(self.backend_repr)
-                else tuple(np.array(self.backend_repr).flatten().tolist()),
+                backend.hashable(self.backend_repr),
                 self.shape,
                 self.field_type._name,
                 self.field_type._model_name,
@@ -865,9 +863,7 @@ class MatchedElement(BaseElement, MatchedElementMixin):
             (
                 # TODO: how to DRY this up? also in BaseElement.__hash__
                 # (adding match to hash)
-                self.backend_repr
-                if backend.is_symbol(self.backend_repr)
-                else tuple(np.array(self.backend_repr).flatten().tolist()),
+                hashable(self.backend_repr),
                 self.match,
                 self.shape,
                 self.field_type._name,

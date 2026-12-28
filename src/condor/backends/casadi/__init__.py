@@ -9,8 +9,16 @@ from condor.backends.element_mixin import BackendSymbolDataMixin
 casadi.GlobalOptions.setNumpyMode(True)
 
 symbol_class = casadi.MX
+# external_symbol_class = casadi.array
 # symbol_class = casadi.array
 # base_symbol_class = symbol_class
+
+
+def ArrayInterfaceMX__hash__(self):  # noqa: N802
+    return self.to_casadi().__hash__()
+
+
+casadi.ArrayInterfaceMX.__hash__ = ArrayInterfaceMX__hash__
 
 """
 # a useful stub for getting the op codes in casadi
@@ -41,7 +49,21 @@ def is_constant(symbol):
 
 
 def to_numeric(value):
-    return casadi.evalf(value).toarray()
+    if isinstance(value, (symbol_class, casadi.ArrayInterfaceMX)):
+        return casadi.evalf(value).toarray()
+    if isinstance(value, casadi.ArrayInterfaceDM):
+        value = value.to_casadi()
+    if isinstance(value, casadi.DM):
+        value = value.toarray()
+    return value
+
+
+def hashable(value):
+    if is_constant(value):
+        return tuple(to_numeric(value).flatten().tolist())
+    if isinstance(value, casadi.array):
+        return value.to_casadi()
+    return value
 
 
 def process_relational_element(elem):
@@ -260,6 +282,8 @@ def symmetric_to_unique(value, symbolic=True):
         if symbolic
         else np.empty(unique_shape)
     )
+    if is_constant(value):
+        value = to_numeric(value)
     for kk, (i, j) in enumerate(zip(*indices)):
         unique_values[kk] = value[i, j]
     return unique_values
@@ -355,12 +379,16 @@ def get_symbol_data(symbol, symmetric=None):
     if symmetric is None:
         # if unprovided, try to determine if symmetric
         if is_symbol(symbol):
-            symmetric = symbol_is(symbol, symbol.T) and size > 1
+            if n == m:
+                symmetric = symbol_is(symbol, symbol.T) and size > 1
+            else:
+                symmetric = False
         else:
+            check_symbol = to_numeric(symbol)
             symmetric = (
                 len(shape) == 2
                 and shape[0] == shape[1]
-                and np.isclose(symbol, symbol.T).all()
+                and np.isclose(check_symbol, check_symbol.T).all()
             )
 
     return BackendSymbolData(
