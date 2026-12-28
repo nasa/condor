@@ -79,6 +79,7 @@ ignore = [
     "D1", # Missing docstring in ... (use doc coverage for now)
     "PLR09", # Too many statements/arguments/etc (preference)
     "PLR2004", # Magic value used in comparison (preference)
+    "SIM108", # ternary operators are less readable and require more line changes for shared conditions (preference)
 ]
 
 [tool.ruff.lint.per-file-ignores]
