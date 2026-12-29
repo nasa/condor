@@ -570,3 +570,88 @@ def test_resample_check_tplus(mass_spring_ode):
     simd = sim.resample(0.1, include_events=False)
     assert all(simd.x[simd.t < 0.45] > 0)
     assert all(simd.x[simd.t > 0.45] < 0)
+
+
+def test_short_event_segment_sgm_gradient_and_optimization():
+    # Reproducer for Issue #48: when an event occurs very close to t0 (or another
+    # event), adaptive integrators take <4 steps on that segment, which previously
+    # crashed SweepingGradientMethod's cubic make_interp_spline call.
+    x0 = np.array([1.0, -0.5])
+    burn_dir = np.array([[0.5], [-0.25]])
+
+    class ShortSegmentODE(co.ODESystem):
+        x = state(shape=2)
+        tig = parameter()
+        gain = parameter()
+        dot[x] = gain * x
+
+    class ImpulsiveBurn(ShortSegmentODE.Event):
+        at_time = tig
+        update[x] = x + burn_dir * gain
+
+    class BurnSim(ShortSegmentODE.TrajectoryAnalysis):
+        initial[x] = x0
+        tf = 1.0
+        cost = trajectory_output(terminal_term=x[0] ** 2 + x[1] ** 2)
+
+        class Options:
+            atol = 1e-13
+            rtol = 1e-11
+
+    class GradCheck(co.ExplicitSystem):
+        tig = input()
+        gain = input()
+        sim = BurnSim(tig=tig, gain=gain)
+        output.cost = sim.cost
+        output.jac = ops.jacobian(cost, sim.parameter.flatten())
+
+    tig_val = 1e-8
+    gain_val = 0.4
+    sim_short = BurnSim(tig=tig_val, gain=gain_val)
+    # Segment [0, tig] takes a single ODE step (2 knot points < 4).
+    assert sim_short._res.e[1].index - sim_short._res.e[0].index < 4
+
+    grad_eval = GradCheck(tig=tig_val, gain=gain_val)
+
+    # Closed-form solution: x(1) = exp(g) * x0 + exp(g * (1 - tig)) * (d * g)
+    d = burn_dir.reshape(-1)
+    exp_g = np.exp(gain_val)
+    exp_rem = np.exp(gain_val * (1.0 - tig_val))
+    x_tf = exp_g * x0 + exp_rem * d * gain_val
+    dx_dtig = -gain_val * exp_rem * d * gain_val
+    dx_dgain = exp_g * x0 + exp_rem * d * (1.0 + gain_val * (1.0 - tig_val))
+    expected_jac = np.array([[2.0 * (x_tf @ dx_dtig), 2.0 * (x_tf @ dx_dgain)]])
+
+    np.testing.assert_allclose(grad_eval.jac, expected_jac, rtol=1e-7, atol=1e-8)
+
+    # Driving tig onto its 0.0 lower bound mirrors orbital_1.py's constrained burn run.
+    class MaximizeTerminalEnergy(co.OptimizationProblem):
+        tig = variable(initializer=0.2, lower_bound=0.0, upper_bound=0.8)
+        sim = BurnSim(tig=tig, gain=gain_val)
+        objective = -sim.cost
+
+        class Options:
+            exact_hessian = False
+            print_level = 0
+
+    opt = MaximizeTerminalEnergy()
+    assert opt._stats["success"]
+    np.testing.assert_allclose(opt.tig, 0.0, atol=1e-6)
+
+
+def test_adaptive_min_steps_not_overwritten():
+    class Decay(co.ODESystem):
+        x = state(shape=2)
+        dot[x] = -x
+        initial[x] = [1.0, 2.0]
+
+    class ShortSpanSim(Decay.TrajectoryAnalysis):
+        tf = 1e-8
+
+        class Options:
+            adaptive_min_steps = 6
+
+    sim = ShortSpanSim()
+    # Number of integration steps on the single segment [0, tf] is (idx1 - idx0 - 1).
+    num_steps = sim._res.e[-1].index - sim._res.e[0].index - 1
+    assert num_steps >= 6
