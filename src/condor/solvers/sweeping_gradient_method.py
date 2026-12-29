@@ -234,8 +234,7 @@ class SolverSciPyBase(SolverMixin):
                 self.int_options.update(
                     dict(max_step=np.abs(next_t - last_t) / self.adaptive_min_steps)
                 )
-
-            if self.max_step_size == 0.0:
+            elif self.max_step_size == 0.0:
                 self.int_options["max_step"] = np.abs(next_t - last_t)
 
             if self.do_update_integrator_options:
@@ -846,7 +845,7 @@ class ResultInterpolant:
                                 ts,
                                 coefs,
                                 k=min(
-                                    self.max_deg, idx1 - idx0 - 1
+                                    self.max_deg, len(ts) - 1
                                 ),  # not needed with adaptive step size!
                                 # bc_type=["natural", "natural"],
                             ),
@@ -1215,6 +1214,7 @@ class SweepingGradientMethod:
                 integrand_interp = make_interp_spline(
                     time_data,
                     integrand_data,
+                    k=min(3, len(time_data) - 1),
                     # bc_type=["natural", "natural"],
                 )
                 integrand_antider = integrand_interp.antiderivative()
